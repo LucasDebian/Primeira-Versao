@@ -17,16 +17,22 @@ try {
     /* sem .env: valem os padrões abaixo */
 }
 
+const dbHost = (process.env.DB_HOST || 'localhost').trim();
+const isTiDBCloud = /\.tidbcloud\.com$/i.test(dbHost);
+const dbSslEnv = String(process.env.DB_SSL || '').trim().toLowerCase();
+
 const env = {
     PORT: Number(process.env.PORT) || 4000,
     CORS_ORIGIN: (process.env.CORS_ORIGIN || '').trim(),
-    DB_HOST: process.env.DB_HOST || 'localhost',
-    DB_PORT: Number(process.env.DB_PORT) || 3306,
-    DB_USER: process.env.DB_USER || 'root',
+    DB_HOST: dbHost,
+    DB_PORT: Number(process.env.DB_PORT) || (isTiDBCloud ? 4000 : 3306),
+    DB_USER: (process.env.DB_USER || 'root').trim(),
     DB_PASSWORD: process.env.DB_PASSWORD || 'suasenha',
-    DB_NAME: process.env.DB_NAME || 'clinica_garden_mansur',
-    DB_SSL: String(process.env.DB_SSL || '').toLowerCase() === 'true',
+    DB_NAME: (process.env.DB_NAME || 'clinica_garden_mansur').trim(),
+    DB_SSL: dbSslEnv === '' ? isTiDBCloud : dbSslEnv === 'true',
     DB_SSL_REJECT_UNAUTHORIZED: String(process.env.DB_SSL_REJECT_UNAUTHORIZED || 'true').toLowerCase() !== 'false',
+    DB_SSL_CA: (process.env.DB_SSL_CA || '').trim(),
+    DB_TIMEZONE: (process.env.DB_TIMEZONE || '-03:00').trim(),
     JWT_SECRET: process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
     CODIGO_CONVITE: process.env.CODIGO_CONVITE || '',
     SESSAO_HORAS: 12,

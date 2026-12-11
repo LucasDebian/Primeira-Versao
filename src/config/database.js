@@ -1,5 +1,28 @@
+const fs = require('fs');
+const path = require('path');
 const mysql = require('mysql2/promise');
 const env = require('./env');
+
+function resolverSslConfig() {
+    if (!env.DB_SSL) return undefined;
+    const ssl = {
+        minVersion: 'TLSv1.2',
+        rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED
+    };
+    if (env.DB_SSL_CA) {
+        if (env.DB_SSL_CA.includes('BEGIN CERTIFICATE')) {
+            ssl.ca = env.DB_SSL_CA.replace(/\\n/g, '\n');
+        } else {
+            const caPath = path.resolve(env.DB_SSL_CA);
+            if (fs.existsSync(caPath)) {
+                ssl.ca = fs.readFileSync(caPath, 'utf8');
+            }
+        }
+    }
+    return ssl;
+}
+
+const sslConfig = resolverSslConfig();
 
 const dbConfig = {
     host: env.DB_HOST,
@@ -7,9 +30,12 @@ const dbConfig = {
     user: env.DB_USER,
     password: env.DB_PASSWORD,
     database: env.DB_NAME,
-    ...(env.DB_SSL ? { ssl: { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED } } : {}),
+    ...(sslConfig ? { ssl: sslConfig } : {}),
     waitForConnections: true,
     connectionLimit: 10,
+    connectTimeout: 15000,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
     charset: 'utf8mb4',
     // Devolve DATE como 'YYYY-MM-DD' (sem isso o driver converte para Date/UTC
     // e a consulta aparece no dia anterior no fuso do Brasil).
@@ -19,6 +45,15 @@ const dbConfig = {
 };
 
 const pool = mysql.createPool(dbConfig);
+
+// TiDB Cloud usa UTC por padrão; ajusta cada conexão do pool para o fuso da clínica (ex.: -03:00).
+if (env.DB_TIMEZONE) {
+    pool.on('connection', (conn) => {
+        conn.query('SET time_zone = ?', [env.DB_TIMEZONE], (err) => {
+            if (err) console.warn('⚠️  Não foi possível ajustar time_zone da sessão:', err.message);
+        });
+    });
+}
 
 async function infoColuna(tabela, coluna) {
     const [rows] = await pool.query(
@@ -40,6 +75,23 @@ async function tentar(descricao, sql) {
 
 /** Cria as tabelas que faltam e ajusta colunas de bancos criados em versões antigas. */
 async function garantirEstrutura() {
+    // Se o banco informado ainda não existir (ex.: cluster TiDB recém-criado), tenta criá-lo antes.
+    try {
+        await pool.query('SELECT 1');
+    } catch (e) {
+        if (e.code === 'ER_BAD_DB_ERROR') {
+            const { database, ...semDb } = dbConfig;
+            const adminConn = await mysql.createConnection(semDb);
+            try {
+                await adminConn.query(`CREATE DATABASE IF NOT EXISTS \`${database.replace(/`/g, '')}\` CHARACTER SET utf8mb4`);
+            } finally {
+                await adminConn.end();
+            }
+        } else {
+            throw e;
+        }
+    }
+
     await pool.query(`CREATE TABLE IF NOT EXISTS usuarios (
         id INT AUTO_INCREMENT PRIMARY KEY,
         usuario VARCHAR(60) NOT NULL UNIQUE,

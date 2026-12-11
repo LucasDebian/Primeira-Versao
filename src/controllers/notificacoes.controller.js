@@ -263,7 +263,7 @@ async function listarLogs(req, res) {
     const [rows] = await pool.query(
         `SELECT id, consultaId, pacienteId, pacienteNome, canal, destinatario, assunto, mensagem, provedor, status, referencia, erro, criadoEm
            FROM notificacoes_logs
-          ORDER BY id DESC
+          ORDER BY criadoEm DESC, id DESC
           LIMIT 50`
     );
     res.json({

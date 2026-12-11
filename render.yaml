@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: clinica-garden-mansur
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: clinica_garden_mansur
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: "true"
+      - key: DB_TIMEZONE
+        value: "-03:00"
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CODIGO_CONVITE
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NVIDIA_MODEL
+        value: nvidia/nemotron-3.5-super-vl-120b-a12b
+      - key: NVIDIA_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: NVIDIA_TIMEOUT_MS
+        value: "120000"
+      - key: NVIDIA_MAX_TOKENS
+        value: "16384"
+      - key: CLINICA_NOME
+        value: Clínica Garden Mansur
+      - key: NOTIFICACAO_COUNTRY_CODE
+        value: "55"
+      - key: EMAIL_PROVIDER
+        value: auto
+      - key: EMAIL_FROM
+        value: Clínica Garden Mansur <onboarding@resend.dev>
+      - key: RESEND_API_KEY
+        sync: false
+      - key: WHATSAPP_PROVIDER
+        value: auto
